@@ -7,6 +7,7 @@ import {impactName,impactValue,impactAngle,impactView} from './impact-view.js'
 import {position} from './traffic.js'
 import {smooth} from './math.js'
 import {intersect,traffic} from './clearance.js'
+import {t,tx} from '../i18n/index.js'
 
 const $=id=>document.getElementById(id)
 const {min,max,sin,cos,abs,hypot}=Math
@@ -364,7 +365,7 @@ export function playback(game,paint,toast,relaunch){
     const row=take.ready(launchTime())
     practise.hidden=!row
     if(!row)return
-    const label=(!paused&&focus)||elapsed-row.elapsed>.06?'Try approach':'Fly from here'
+    const label=(!paused&&focus)||elapsed-row.elapsed>.06?t('replay.tryApproach'):t('replay.flyFromHere')
     const span=practise.firstChild
     if(span.textContent!==label)span.textContent=label
   }
@@ -385,21 +386,22 @@ export function playback(game,paint,toast,relaunch){
   }
   function title(){
     offerLaunch()
-    $('replayView').textContent=show?'Close-up':'Chase'
-    $('replayPlay').textContent=paused?'Play':'Pause'
+    $('replayView').textContent=show?t('replay.closeUp'):t('replay.chase')
+    $('replayPlay').textContent=paused?t('replay.play'):t('replay.pause')
     const carried={maize:'Scattered maize',cloth:'Loose rolls',pottery:'Falling bowls'}
     const turn=focus?.reverse&&focus.kind!=='corner'?(focus.craft!=null?'Keel turn':'Deep turn'):null
-    $('replayName').textContent=focus?(turn||(focus.split?'Hull split':null)||carried[focus.carry]||impactName(focus)||name[focus.kind]||display[focus.kind]||focus.label):subjects.length>1?'Full pass':'Last flight'
+    const raw=focus?(turn||(focus.split?'Hull split':null)||carried[focus.carry]||impactName(focus)||name[focus.kind]||display[focus.kind]||focus.label):subjects.length>1?'Full pass':'Last flight'
+    $('replayName').textContent=tx(raw)
     $('earlier').hidden=$('later').hidden=subjects.length<2
   }
   function enter(time){
     if(take)return
     const current=tape.open(pilot.state,time)
-    if(!current){toast('Fly a little further','Replay',1.4);return}
+    if(!current){toast(t('replay.flyFurther'),t('replay.tag'),1.4);return}
     take=current
     line=take.line()
     race.hidden=!line
-    if(line)race.title='Race your last '+line.course.par.toFixed(2)+' s through '+line.course.gates.length+' gates'
+    if(line)race.title=t('replay.raceLineTitle',{time:line.course.par.toFixed(2),count:line.course.gates.length})
     const favorite=select(take.events,take.end)
     subjects=highlights(take.events,favorite)
     paused=false
@@ -516,5 +518,6 @@ export function playback(game,paint,toast,relaunch){
     dirty=true
   }
   return {capture,toggle,frame,key,down,move,up(e){if(drag?.id===e.pointerId)drag=null},leave,
+    refresh(){if(take){title();if(line)race.title=t('replay.raceLineTitle',{time:line.course.par.toFixed(2),count:line.course.gates.length})}},
     get active(){return !!take},get cursor(){return elapsed},get state(){return take?.s},get shot(){return focus}}
 }

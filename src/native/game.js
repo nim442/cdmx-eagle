@@ -27,6 +27,7 @@ import {routeGuide,waiting} from './route-guide.js'
 import {glance} from './glance.js'
 import {stickAxis,skimAction,brakeAction,tuckAction} from './thumb.js'
 import {resumeFlight,resumeNeighbours} from './relaunch.js'
+import {initI18n,onLangChange,t,tx} from '../i18n/index.js'
 
 startGame({
   cdmx:island,
@@ -37,7 +38,9 @@ startGame({
 
 async function island(session){
 const {signal, listen, gpu, errors} = session
-lightChoices()
+initI18n(document)
+const unsubLight=lightChoices()
+signal.addEventListener('abort',()=>unsubLight?.(),{once:true})
 const $=id=>document.getElementById(id)
 const canvas=$('world')
 const sites=freeSites.slice()
@@ -51,7 +54,7 @@ function loading(label,fraction){
   level=n
   stageLabel=label
   stage.style.setProperty('--completion',fraction)
-  $('loadStep').textContent=label
+  $('loadStep').textContent=tx(label)
   $('loadPercent').textContent=n+'%'
   $('loadBar').setAttribute('aria-valuenow',n)
 }
@@ -71,16 +74,16 @@ function fail(e){
     const retry=recoveryURL(location.href,e)
     if(retry){
       recovering=true
-      message.textContent='Graphics startup was interrupted. Retrying in compatibility mode…'
+      message.textContent=t('loading.interrupted')
       setTimeout(()=>{if(!signal.aborted)location.replace(retry)},1500)
       return
     }
     message.textContent=compilerInterrupted(e)
-      ?'The graphics driver stopped while preparing the scene. Please try again.'
+      ?t('loading.driverStopped')
       :text.split('\n')[0].slice(0,250)
     const again=$('loadRetry')
     again.hidden=false
-    again.textContent=navigator.gpu?'Retry in compatibility mode':'Reload'
+    again.textContent=navigator.gpu?t('loading.retryCompat'):t('loading.reload')
     again.onclick=()=>{
       const next=navigator.gpu?portableURL(location.href):location.href
       if(next===location.href)location.reload()
@@ -117,7 +120,7 @@ async function boot(){
    if(assembling)showProgress()
    else {
      const compiled=gpu.info.preparation?.pipelines.length||0
-     launchStats.textContent=compiled?compiled+' graphics passes ready':'Preparing the first view'
+     launchStats.textContent=compiled?t('loading.passesReady',{n:compiled}):t('loading.firstView')
    }
  },130):null
  signal.addEventListener('abort',()=>{if(clockId)clearInterval(clockId)},{once:true})
@@ -204,7 +207,7 @@ function selectFlight(realistic,save=false){
     url.searchParams.set('flight',name)
     try{history.replaceState(history.state,'',url)}catch{}
   }
-  if(flying&&!paused)nav.toast(realistic?'Realistic':'Arcade','Flight mode',1.4)
+  if(flying&&!paused)nav.toast(t(realistic?'hud.realistic':'hud.arcade'),t('hud.flightMode'),1.4)
 }
 selectFlight(initialMode==='realistic')
 for(const button of handling.children)button.onclick=()=>{
@@ -320,7 +323,7 @@ function pause(open){
     nav.menu()
     hud.menu()
     book.menu()
-    $('resume').textContent=flying?'Resume flight':'Take flight'
+    $('resume').textContent=t(flying?'launch.resumeFlight':'launch.takeFlight')
     if(labels.keys)book.highlightCurrent()
     else $('resume').focus({preventScroll:true})
   }else{
@@ -336,15 +339,30 @@ function activate(action){
 function full(){
   const doc=document.documentElement
   if(document.fullscreenElement)document.exitFullscreen()
-  else if(doc.requestFullscreen)doc.requestFullscreen().catch(()=>nav.toast('Fullscreen unavailable'))
+  else if(doc.requestFullscreen)doc.requestFullscreen().catch(()=>nav.toast(t('hud.fullscreenUnavailable')))
   else if(doc.webkitRequestFullscreen)doc.webkitRequestFullscreen()
-  else nav.toast('Fullscreen unavailable')
+  else nav.toast(t('hud.fullscreenUnavailable'))
 }
+const qualityKeys=['guide.qualityBalanced','guide.qualityHigh','guide.qualityUltra']
+function updateQualityLabel(){
+  $('quality').textContent=t('guide.graphics',{level:t(qualityKeys[scale])})
+}
+updateQualityLabel()
 function quality(){
   scale=(scale+1)%3
-  $('quality').textContent='Graphics · '+['Balanced','High','Ultra'][scale]
+  updateQualityLabel()
   view.quality(scale)
 }
+const unsubLang=onLangChange(()=>{
+  updateQualityLabel()
+  $('resume').textContent=t(flying?'launch.resumeFlight':'launch.takeFlight')
+  labels.refresh()
+  book.refresh()
+  trials.refresh()
+  replay.refresh()
+  nav.refresh()
+})
+signal.addEventListener('abort',unsubLang,{once:true})
 $('fly').onclick=begin
 $('windows').onclick=()=>activate(()=>nav.free(21))
 $('openGuide').onclick=$('touchGuide').onclick=()=>pause(true)
@@ -402,7 +420,7 @@ function command(k,e){
   else if(k==='KeyN'&&!e?.repeat&&book.next>=0)activate(()=>nav.free(book.next))
   if(k==='KeyC'){
     mode=(mode+1)%3
-    nav.toast(['Chase','Wide','Eagle view'][mode],'Camera',1.3)
+    nav.toast(t(['camera.chase','camera.wide','camera.eagleView'][mode]),t('camera.tag'),1.3)
   }
   if(k==='KeyT'&&!e?.repeat){activate(()=>nav.setCourse(0))}
   if(steerKeys.includes(k)||k==='Enter'){
@@ -559,7 +577,7 @@ function frame(now){
   intervals.push(delta)
   if(guide&&!guide(state,controls)){
     takeOver()
-    nav.toast('Free flight','Take the controls')
+    nav.toast(t('toast.freeFlight'),t('toast.takeControls'))
   }
   if(!flying){
     controls.look=.074*Math.sin(time*.26)+.022
@@ -573,8 +591,8 @@ function frame(now){
   nav.update(time,flying&&!guide&&!waitingForLaunch)
   if(launchNotice){
     if(waitingForLaunch){
-      const retry=labels.keys?'D-pad left to retry':coarse?'↻ to retry':'R to retry'
-      nav.toast(labels.keys?'Steer or click the left stick to glide':coarse?'Tap to glide or steer':'Steer or press Enter to glide',(trials.active?'Race':'Practice')+' · '+retry,.61)
+      const retry=labels.keys?t('toast.retryPad'):coarse?t('toast.retryTouch'):t('toast.retryKey')
+      nav.toast(labels.keys?t('toast.glidePad'):coarse?t('toast.glideTouch'):t('toast.glideKey'),(trials.active?t('toast.race'):t('toast.practice'))+' · '+retry,.61)
     }
     launchNotice=false
   }

@@ -4,6 +4,7 @@ import {courses,attempt,advance,record} from './courses.js'
 import {breachCue,levelStroke} from './plunge.js'
 import {turnRate} from './soaring.js'
 import {skipCall} from './skipping.js'
+import {t,tx} from '../i18n/index.js'
 const $=id=>document.getElementById(id)
 const {abs,hypot,atan2,sin,cos,PI}=Math
 const wrap=a=>atan2(sin(a),cos(a))
@@ -19,7 +20,7 @@ const read=c=>{
   return {}
 }
 function feathers(host,n){
-  host.setAttribute('aria-label',total(n)+' of 3 feathers')
+  host.setAttribute('aria-label',t('finish.feathersLabel',{n:total(n)}))
   for(const [i,svg] of Array.from(host.children).entries())svg.classList.toggle('won',!!(n&(1<<i)))
 }
 const total=n=>(n&1)+((n>>1)&1)+((n>>2)&1)
@@ -295,11 +296,12 @@ export function routeGuide(s,pads){
     }
     memory[page]=i
     for(let j=0;j<rows.length;j++)rows[j].classList.toggle('selected',j===i)
-    put($('routeName'),c.title)
-    put($('routeSkill'),c.skill)
-    put($('routeHint'),pads?.keys?pads.words(c.help):touch&&c.touch?c.touch:c.help)
+    put($('routeName'),tx(c.title))
+    put($('routeSkill'),tx(c.skill))
+    const helpText=tx(touch&&c.touch&&!pads?.keys?c.touch:c.help)
+    put($('routeHint'),pads?.keys?pads.words(helpText):helpText)
     put($('routeTime'),clock(c.par))
-    put($('routeLength'),c.gates.length+' gates')
+    put($('routeLength'),t('finish.gates',{n:c.gates.length}))
     draw?.(c)
   }
   function fill(){
@@ -307,7 +309,10 @@ export function routeGuide(s,pads){
     put($('collected'),best+' / '+3*records.length)
     for(const [i,row] of rows.entries()){
       const current=records[i]
-      put(row.querySelector('small'),current.time?clock(current.time):courses[i].gates.length+' gates')
+      const c=courses[i]
+      put(row.querySelector('b'),tx(c.title))
+      put(row.querySelector('.routeBrief'),clock(c.par)+'  ·  '+tx(c.skill))
+      put(row.querySelector('small'),current.time?clock(current.time):t('finish.gates',{n:c.gates.length}))
       feathers(row.querySelector('span'),current.medals||0)
     }
   }
@@ -318,10 +323,10 @@ export function routeGuide(s,pads){
     const number=document.createElement('i'),caption=document.createElement('b')
     const stat=document.createElement('small'),medals=document.createElement('span')
     number.textContent=String(i+1-(i>=special?special:0)).padStart(2,'0')
-    caption.textContent=c.title;plumage(medals)
+    caption.textContent=tx(c.title);plumage(medals)
     const brief=document.createElement('div')
     brief.className='routeBrief'
-    brief.textContent=clock(c.par)+'  ·  '+c.skill
+    brief.textContent=clock(c.par)+'  ·  '+tx(c.skill)
     row.append(number,caption,stat,medals,brief)
     $('routeList').append(row);rows.push(row)
     row.onpointerenter=()=>preview(i)
@@ -358,7 +363,7 @@ export function routeGuide(s,pads){
     $('retry').hidden=true
     stopped=false;dirty=-1;stamp=-1;command=null
     if(run){
-      put(title,run.course.title)
+      put(title,tx(run.course.title))
       if(!local)candidate=index
     }
     refresh()
@@ -377,10 +382,10 @@ export function routeGuide(s,pads){
     const diff=previous.time?f.time-previous.time:0
     put($('finishTime'),clock(f.time))
     const tied=index<0&&(abs(diff)<.0001||clock(f.time)===clock(previous.time))
-    put($('finishTop'),tied?'Matched best':!previous.time?'First finish':(diff<0?'Personal best':'Finish')+'  '+signed(diff))
+    put($('finishTop'),tied?t('finish.matchedBest'):!previous.time?t('finish.firstFinish'):(diff<0?t('finish.personalBest'):t('finish.finish'))+'  '+signed(diff))
     const c=run.course
-    const tip=!(f.medals&4)?(f.clean?c.skill:'Try a clean pass'):!(f.medals&2)?'Beat '+clock(c.par):'All three feathers'
-    put($('finishHint'),index<0?'Best '+clock(best.time)+' · '+tip:tip)
+    const tip=!(f.medals&4)?(f.clean?tx(c.skill):t('finish.tryClean')):!(f.medals&2)?t('finish.beatPar',{time:clock(c.par)}):t('finish.allFeathers')
+    put($('finishHint'),index<0?t('finish.bestLine',{time:clock(best.time),tip}):tip)
   }
   function update(){
     if(!run||stopped)return
@@ -414,7 +419,8 @@ export function routeGuide(s,pads){
     const g=guide(run,s,touch&&!pads?.keys)
     if(g.mode!==command){command=g.mode;aim.dataset.state=command}
     put(mark,g.cmd)
-    put(distance,pads?.keys?pads.words(g.value):g.value)
+    const labelText=tx(g.value)
+    put(distance,pads?.keys?pads.words(labelText):labelText)
   }
 
   return {
@@ -436,6 +442,7 @@ export function routeGuide(s,pads){
       return at<(page?courses.length:special)?at:-1
     },
     menu(drawMap){draw=drawMap;fill();preview(candidate)},
+    refresh(){fill();if(page>=0)preview(candidate);if(run)put(title,tx(run.course.title))},
     get active(){return run&&!stopped},
     get run(){return run},
     get next(){return run?(index+1)%courses.length:0}

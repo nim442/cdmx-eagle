@@ -1,5 +1,6 @@
 // Keep the player's current control names on the timed prompts, the
 // map and the pause screen. No device identifiers are stored.
+import {t} from '../i18n/index.js'
 const labels={E:'LT',Shift:'RT',F:'B',Space:'A',B:'Y',Q:'X',Z:'LB',J:'RB',
   C:'D ↓',X:'D ↑',R:'D ←',N:'D →',H:'View',Tab:'Menu',Esc:'Menu',
   A:'L ←',D:'L →',W:'L ↑',S:'L ↓','←':'L ←','→':'L →','↑':'L ↑','↓':'L ↓'}
@@ -21,17 +22,24 @@ export function padHints(){
   bind(document.querySelector('#tour .key'),'X')
   bind(document.querySelector('#replayExit kbd'),'B')
   bind(document.querySelector('#raceLine kbd'),'LB')
-  const lines=['LB  RB   Lists','D-pad   Choose','A   Fly','B   Back']
-  for(const [i,q] of [...$('guideKeys').children].entries())bind(q,lines[i])
+  const guideSpans=[...($('guideKeys')?.children||[])]
   let on=false
+  function renderGuideKeys(){
+    const keys=on?['LB  RB  ','D-pad  ','A  ','B  ']:['← →  ','↑ ↓  ','Enter  ','Esc  ']
+    const names=[t('guide.keysLists'),t('guide.keysChoose'),t('guide.keysFly'),t('guide.keysBack')]
+    for(const [i,q] of guideSpans.entries())q.textContent=keys[i]+' '+names[i]
+  }
+  renderGuideKeys()
   return {
     show(active){
       if(active===on)return false
       on=active
       for(const [q,old,current] of restore)q.textContent=on?current:old
+      renderGuideKeys()
       el.classList.toggle('on-pad',on)
       return true
     },
+    refresh:renderGuideKeys,
     get keys(){return on?labels:null},
     words(value){
       return on&&typeof value==='string'?value.replace(/\b(?:W|S|A|D|E|F|Z|J|Q|R|Shift|Space)\b|[←→]/g,key=>labels[key]):value

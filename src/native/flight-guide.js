@@ -1,8 +1,10 @@
 import {moves,places,practice,exploration} from './flight-lessons.js'
+import {t,tx} from '../i18n/index.js'
 const $=id=>document.getElementById(id)
 const put=(el,value)=>{if(el.textContent!==value)el.textContent=value}
 const tabs=['moves','places','classic','skill','controls']
-const touchLabel={E:'Tuck',W:'Push',S:'Pull',Z:'Focus',Shift:'Skim',J:'Snatch',B:'Back',R:'Retry',Space:'Flap','←':'Left','→':'Right'}
+const touchKeyMap={E:'touch.tuck',W:'touch.push',S:'touch.pull',Z:'touch.focus',Shift:'touch.skim',J:'touch.snatch',B:'touch.back',R:'touch.retry',Space:'touch.flap','←':'touch.left','→':'touch.right'}
+const touchName=k=>touchKeyMap[k]?t(touchKeyMap[k]):k
 const inputKey={E:'tuck',Z:'focus',Shift:'stoop',J:'snatch',Space:'soar'}
 function firstKeys(m){
   if(m.ridge)return 'E W'
@@ -31,8 +33,8 @@ export function flightGuide(nav,city,coarse,pads){
     b.className='destination'
     b.innerHTML='<i></i><b></b><small></small><span aria-hidden="true"></span>'
     b.children[0].textContent=String(i+1).padStart(2,'0')
-    b.children[1].textContent=m.name
-    b.children[2].textContent=m.action
+    b.children[1].textContent=tx(m.name)
+    b.children[2].textContent=tx(m.action)
     b.setAttribute('aria-describedby','placeTip')
     list.append(b)
     b.onpointerenter=e=>{if(e.pointerType!=='touch')select(section,i)}
@@ -44,11 +46,18 @@ export function flightGuide(nav,city,coarse,pads){
     const m=pages[section][i]
     memory[page]=i
     for(const [k,b] of entries[section].entries())b.classList.toggle('selected',k===i)
-    put($('placeName'),m.name)
-    put($('placeTip'),touch&&m.reverse?'Slide from Tuck towards Focus inside the first room. Bank just outside the sill. At 170°, centre the stick and slide back to Tuck.':m.tip)
+    put($('placeName'),tx(m.name))
+    put($('placeTip'),touch&&m.reverse?t('lesson.reverseTouchTip'):tx(m.tip))
     const keys=firstKeys(m)
-    put($('startKeys'),keys?'Hold '+keys.split(' ').map(x=>pads?.keys?.[x]||(touch?touchLabel[x]:x)).join(' + '):'Free flight')
+    put($('startKeys'),keys?t('guide.holdKeys',{keys:keys.split(' ').map(x=>pads?.keys?.[x]||(touch?touchName(x):x)).join(' + ')}):t('guide.freeFlight'))
     nav.preview(m.id,m.rooms)
+  }
+  function renderRows(){
+    for(const [k,group] of entries.entries())for(const [j,b] of group.entries()){
+      const a=pages[k][j]
+      b.children[1].textContent=tx(a.name)
+      b.children[2].textContent=tx(a.action)
+    }
   }
   function open(i){
     page=i
@@ -70,7 +79,7 @@ export function flightGuide(nav,city,coarse,pads){
         b.lastElementChild.textContent=won?'✓':'›'
       }
       select(i,memory[i])
-      put($('placeScore'),i===0?moves.filter(q=>log.won.has(q.id)).length+' / '+moves.length+' complete':log.visited.size+' / '+log.count+' houses')
+      put($('placeScore'),i===0?t('guide.movesComplete',{done:moves.filter(q=>log.won.has(q.id)).length,total:moves.length}):t('guide.housesVisited',{visited:log.visited.size,total:log.count}))
     }else if(i<4)timed[i-2]()
     list.scrollTop=$('routeList').scrollTop=0
     const selected=(free?list:$('routeList')).querySelector('.selected:not([hidden])')
@@ -120,7 +129,7 @@ export function flightGuide(nav,city,coarse,pads){
       badges.replaceChildren()
       for(const k of labels.split(' '))if(k){
         const badge=document.createElement('kbd')
-        badge.textContent=pads?.keys?.[k]||(touch?touchLabel[k]||k:k)
+        badge.textContent=pads?.keys?.[k]||(touch?touchName(k):k)
         badge.dataset.key=k
         badges.append(badge)
       }
@@ -138,7 +147,7 @@ export function flightGuide(nav,city,coarse,pads){
     const extra=q.done&&(active.boat!=null||active.relay||active.lake&&s.snatches)
     const boat=q.done&&active.lake&&!extra&&(s.target||s.prospect||s.elapsed-q.at>.63)
     const end=extra||q.done
-    const title=end?(extra&&active.lake?'Lake exit  ·  Boat snatch':active.name+'  ·  Complete'):active.name
+    const title=end?(extra&&active.lake?t('lesson.lakeExitSnatch'):t('lesson.completeTitle',{name:tx(active.name)})):tx(active.name)
     put(name,title)
     put(position,q.done?'✓':q.miss?'':q.n+' / '+q.total)
     let help=q.miss?q.action:extra?'Hold to look back':boat?'Snatch from a passing boat':q.done?touch?'Open the guide for another flight':'Try the next flight':q.action
@@ -155,7 +164,7 @@ export function flightGuide(nav,city,coarse,pads){
       if(q.action==='Release the turn and Focus')help='Centre and slide back to Skim'
     }
     if(touch&&active.side&&q.key?.includes('Space'))help='Slide to Flap and bank '+(q.key.endsWith('←')?'left':'right')
-    put(note,help)
+    put(note,tx(help))
     keys(q.miss?'R':extra?'B':boat?'J':q.done?touch?'':'N':touch&&q.key?.includes('Space')?'Space':touch&&q.key?.startsWith('E Z ')?q.key.slice(-1):q.key||'',input)
     const mode=q.miss?'miss':q.done?'done':ready?'ready':q.tone||'run'
     if(panel.dataset.mode!==mode)panel.dataset.mode=mode
@@ -177,7 +186,12 @@ export function flightGuide(nav,city,coarse,pads){
     keyString=null
     if(!root.hidden)open(page)
   }
-  return {menu(){open(page)},arrows,start,update,log,inputDevice,selectCurrent,highlightCurrent,
+  function refresh(){
+    renderRows()
+    keyString=null
+    if(!root.hidden)open(page)
+  }
+  return {menu(){open(page)},arrows,start,update,log,inputDevice,selectCurrent,highlightCurrent,refresh,
     get timed(){return page===2||page===3},
     get next(){if(!log.complete)return -1;return practice[(practice.indexOf(active)+1)%practice.length].id}}
 }

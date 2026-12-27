@@ -1,6 +1,7 @@
 import {frameDelta,focusClock} from './focus.js'
 import {flightPad} from './gamepad.js'
 import {clamp} from '../flight.js'
+import {t} from '../i18n/index.js'
 
 const $=id=>document.getElementById(id)
 const movement=new Set(['KeyA','KeyD','KeyW','KeyS','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyQ','KeyE','ShiftLeft','ShiftRight'])
@@ -31,7 +32,7 @@ export async function journey(session,{guide,view,flight,world,loads={}}){
   let poll=!!navigator.getGamepads
   $('place').textContent=name
   $('locale').textContent=place+' · '+date
-  $('instructions').textContent='Follow the flight or steer with A and D. Pull back with S, dive with W and flap with Space. Esc pauses. R restarts.'
+  $('instructions').textContent=t('cities.instructions')
   $('changeCity').hidden=!multi
   canvas.tabIndex=0
   for (const [caption,at] of route.chapters) chapter.add(new Option(caption,String(at)))
@@ -60,7 +61,7 @@ export async function journey(session,{guide,view,flight,world,loads={}}){
     deck.hidden=false
     document.body.className='ready'
     document.body.style.cursor=''
-    button.textContent=ended?'Fly again':seq?'Resume':'Take flight'
+    button.textContent=ended?t('launch.flyAgain'):seq?t('launch.resume'):t('launch.takeFlight')
     release()
     button.focus({preventScroll:true})
   }
@@ -145,7 +146,7 @@ export async function journey(session,{guide,view,flight,world,loads={}}){
     y=clamp((e.clientY-drag[1])/94,-1,1)
   })
   listen(canvas,'lostpointercapture',()=>{x=y=0;drag=null})
-  listen(chapter,'change',()=>{reset();draw(t,{cut:true});button.textContent='Take flight'})
+  listen(chapter,'change',()=>{reset();draw(t,{cut:true});button.textContent=t('launch.takeFlight')})
   listen(button,'click',start)
   listen(document,'visibilitychange',()=>{if(document.hidden&&running)pause()})
   listen(window,'blur',()=>{if(running)pause()})

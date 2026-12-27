@@ -1,6 +1,7 @@
 import {launch} from './tour.js'
 import { clamp } from './flight.js'
 import {random,V3} from './native/math.js'
+import {t,tx} from './i18n/index.js'
 
 const $=id=>document.getElementById(id)
 const {sin,cos,atan2,hypot,PI}=Math
@@ -104,7 +105,7 @@ function mapSystem(city){
     if(!full){
       ctx.save();ctx.translate(sin(yaw-PI/2)*154,-cos(yaw-PI/2)*154)
       circle(ctx,17,'#172321','#e9ce8e',1.5)
-      ctx.fillStyle='#ffebbe';ctx.font='bold 20px Georgia';ctx.textAlign='center';ctx.fillText('N',0,7);ctx.restore()
+      ctx.fillStyle='#ffebbe';ctx.font='bold 20px Georgia';ctx.textAlign='center';ctx.fillText(t('compass.N'),0,7);ctx.restore()
     }
   }
   return draw
@@ -122,7 +123,8 @@ function compass(ctx,heading,target){
     if(Math.abs(x)>209)continue
     if(i%9===0){
       ctx.textAlign='center';ctx.font=(i%18===0?'700 15px':'600 10px')+' "Manrope Variable",sans-serif'
-      ctx.fillText(['E','SE','S','SW','W','NW','N','NE'][i/9],x,21)
+      const dirs=['compass.E','compass.SE','compass.S','compass.SW','compass.W','compass.NW','compass.N','compass.NE']
+      ctx.fillText(t(dirs[i/9]),x,21)
     }
     const h=i%9===0?7:i%3===0?5:3
     ctx.fillRect(x-.5,30-h,1,h)
@@ -205,14 +207,14 @@ export function navigation(scene,pilot,audio,city,{departures=starts,restart,tri
       bearing=marker?atan2(marker.x-p.x,p.z-marker.z):null
     }else if(!trials&&current>=0&&marker&&flying){
       let dist=marker.distanceTo(p),dr=wrap(bearing-heading)
-      $('objective').textContent='Gate '+(checkpoint+1)+' / '+courses[current].gates.length+'   ·   '+clock(state.raceTime??state.elapsed)
+      $('objective').textContent=t('toast.gateProgress',{n:checkpoint+1,total:courses[current].gates.length,time:clock(state.raceTime??state.elapsed)})
       $('target').textContent=(dr<-.5?'◀  ':'')+Math.ceil(dist)+' m'+(dr>.5?'  ▶':'')+(marker.y-p.y>8?'  ↑':marker.y-p.y<-8?'  ↓':'')
       if(dist<meshes[0].radius+1.8){
         checkpoint++
         if(checkpoint>=courses[current].gates.length){
-          const t=state.raceTime??state.elapsed,record=!saved(current)||t<saved(current)
-          if(record)save(current,t)
-          toast(clock(t),record?'New best time':'Course complete',4)
+          const t0=state.raceTime??state.elapsed,record=!saved(current)||t0<saved(current)
+          if(record)save(current,t0)
+          toast(clock(t0),record?t('toast.newBestTime'):t('toast.courseComplete'),4)
           audio?.chime('finish')
           current=-1;spawn=0
           $('objective').textContent=$('target').textContent=''
@@ -221,22 +223,22 @@ export function navigation(scene,pilot,audio,city,{departures=starts,restart,tri
       }
     }else if(flying){
       if(skimLength>5){
-        $('objective').textContent='Water skim  ·  '+Math.floor(skimLength)+' m'
+        $('objective').textContent=t('toast.waterSkimProgress',{n:Math.floor(skimLength)})
         previousSkim=skimLength
       }else if(previousSkim>0){
         $('objective').textContent=''
         if(previousSkim>longest){
-          if(previousSkim>20&&until<time){audio?.chime('gate');toast(Math.round(previousSkim)+' m','Longest skim')}
+          if(previousSkim>20&&until<time){audio?.chime('gate');toast(Math.round(previousSkim)+' m',t('toast.longestSkim'))}
           saveSkim()
         }
         previousSkim=0
       }
       for(const [name,x,z,r] of names){
         if(hypot(x-p.x,z-p.z)>r||found.has(name)||until>=time)continue
-        found.add(name);toast(name,'Discovered  ·  '+found.size+' / '+names.length);audio?.chime('discover')
+        found.add(name);toast(tx(name),t('toast.discovered',{n:found.size,total:names.length}));audio?.chime('discover')
       }
       if(hypot(p.x,p.z)>845&&notified!=='return'){
-        toast('Returning to the island','Lake Texcoco');notified='return'
+        toast(t('toast.returningIsland'),t('landmark.lakeTexcoco'));notified='return'
       }else if(hypot(p.x,p.z)<820)notified=''
     }
     if(time-lastPaint<.04&&!force)return
@@ -244,7 +246,7 @@ export function navigation(scene,pilot,audio,city,{departures=starts,restart,tri
     const label=state.waterRun?(state.waterRun.emerge?'Surfacing':'Underwater'):state.entryPitch?'Plunging':state.breach>.12?'Breaching':
       state.wall?state.wallAim?.wet?'Canal slide':'Wall skim':state.focusTurn>.37?'Carving':state.target?'Swooping':
       state.waterDrive?'Skipping':state.pivot>.69?'Power turn':state.tuck>.52?'Tucked':state.brake>.52?'Braking':state.skim>.43?'Skimming':state.pop>0?'Vaulting':state.dive>.3?'Diving':state.glide>.2?'Climbing':state.flap>.52?'Flapping':Math.abs(state.bank)>.42?'Banking':'Gliding'
-    $('mode').textContent=label
+    $('mode').textContent=tx(label)
     $('height').textContent=state.depth>.04?'−'+state.depth.toFixed(1):Math.round(p.y)
     $('speed').textContent=Math.round(state.speed*3.6)
     compass(compass2d,heading,bearing)
@@ -255,7 +257,7 @@ export function navigation(scene,pilot,audio,city,{departures=starts,restart,tri
     if(trials)trials.menu(c=>draw(ctx,state,true,null,{course:c,index:0}))
     else{
       draw(ctx,state,true,meshes[0].visible?meshes[0].position:null)
-      document.querySelectorAll('.route span').forEach((e,i)=>e.textContent=saved(i)?clock(saved(i)):courses[i].gates.length+' gates')
+      document.querySelectorAll('.route span').forEach((e,i)=>e.textContent=saved(i)?clock(saved(i)):t('finish.gates',{n:courses[i].gates.length}))
     }
     $('record').textContent=Math.round(Math.max(longest,state.bestSkim))+' m'
   }
@@ -263,5 +265,5 @@ export function navigation(scene,pilot,audio,city,{departures=starts,restart,tri
     const [x,,z,yaw]=departures[id]
     draw($('atlas').getContext('2d'),{p:{x,z},yaw},true,null,null,rooms)
   }
-  return {update,menu,free,preview,saveSkim,setCourse,reset:()=>setCourse(current),toast,trials}
+  return {update,menu,free,preview,saveSkim,setCourse,reset:()=>setCourse(current),toast,trials,refresh:()=>update(now,false,true)}
 }
