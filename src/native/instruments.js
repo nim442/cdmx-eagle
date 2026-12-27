@@ -6,6 +6,7 @@ import {inStride,skipCue} from './skipping.js'
 import {exitCue,liftCue} from './window-stroke.js'
 import {wallCue} from './wall-flight.js'
 import {pitchAxis} from './thumb.js'
+import {t,tx} from '../i18n/index.js'
 const $=id=>document.getElementById(id)
 const key='eagle1519-line-1'
 // Keep the stone in view. This cue appears only for an undecided
@@ -22,11 +23,11 @@ function talonDial(tip){
     item.append(key,name);dial.append(item)
     return item
   }
-  const left=slot('A','←'),rise=slot('S','Over'),drop=slot('W','Dive'),right=slot('D','→')
-  const kick=slot('Space','Push off')
+  const left=slot('A','←'),rise=slot('S',t('cue.over')),drop=slot('W',t('cue.dive')),right=slot('D','→')
+  const kick=slot('Space',t('cue.pushOff'))
   kick.className='stroke'
   const touch=document.createElement('span')
-  touch.className='touch';touch.textContent='Flap'
+  touch.className='touch';touch.textContent=t('touch.flap')
   kick.prepend(touch)
   const time=document.createElement('i')
   dial.append(time);tip.after(dial)
@@ -42,8 +43,10 @@ function talonDial(tip){
       for(const i of [left,rise,drop,right])i.firstChild.hidden=pad
       kick.querySelector('kbd').textContent=labels?.Space||'Space'
     }
-    rise.lastChild.textContent=pad?'Pull back':'Over'
-    drop.lastChild.textContent=pad?'Push forward':'Dive'
+    rise.lastChild.textContent=pad?t('cue.pullBack'):t('cue.over')
+    drop.lastChild.textContent=pad?t('cue.pushForward'):t('cue.dive')
+    kick.lastChild.textContent=t('cue.pushOff')
+    touch.textContent=t('touch.flap')
     rise.hidden=!!foot.lintel
     drop.hidden=s.p.y<=Math.max(s.floor||0,foot.solid.lo)+.48
     const t=foot.span?.282+.718*foot.eta/foot.span:Math.max(0,1-(s.elapsed-foot.at)/foot.beat)*(foot.lead?.282:1)
@@ -56,10 +59,10 @@ export function instruments(){
   const scope=$('scope'),watch=$('lookRead'),focus=$('focusRead'),offer=$('glanceTip')
   const keycap=tip.querySelector?.('kbd'),touch=tip.querySelector?.('.touch')
   const showTalon=talonDial(tip)
-  const turn=document.createElement('span'),turnKey=document.createElement('kbd')
+  const turn=document.createElement('span'),turnKey=document.createElement('kbd'),turnText=document.createTextNode(' '+t('cue.reverse'))
   turn.className='desktop'
   turn.hidden=true
-  turn.append(turnKey,' Reverse')
+  turn.append(turnKey,turnText)
   tip.append(turn)
   let record=0,at=-1,source,last=0,bar=-1
   try{record=Number(localStorage.getItem(key))||0}catch{}
@@ -81,11 +84,11 @@ export function instruments(){
     focus.hidden=speed>.9||choose
     if(!focus.hidden){
       const angle=Math.max(0,Math.round(180*s.focusSweep/Math.PI/5)*5)
-      const title=foot?(foot.down?'Talon dive':'Talon climb'):s.focusTurn>.018&&angle?'Focus   '+angle+'°':speed<.314?'Focus   ¼×':s.slide?'Talon slide':'Wall spring'
+      const title=foot?(foot.down?t('cue.talonDive'):t('cue.talonClimb')):s.focusTurn>.018&&angle?t('hud.focusAngle',{angle}):speed<.314?t('hud.focusQuarter'):s.slide?t('cue.talonSlide'):t('cue.wallSpring')
       if(focus.textContent!==title)focus.textContent=title
     }
     if(looking){
-      const text=view==='watch'?'Live · release to return':'Looking back'
+      const text=view==='watch'?t('hud.liveReturn'):t('hud.lookingBack')
       if(watch.textContent!==text)watch.textContent=text
     }
     const glance=Math.max(s.lastTouch?.at??-9,s.lastHull?.at??-9,s.lastGoods?.at??-9,s.lastSnatch?.at??-9)
@@ -105,11 +108,11 @@ export function instruments(){
       element.hidden=!at
       if(at){
         total.textContent=points(l.points)
-        links.textContent=l.chain+' linked'
+        links.textContent=t('hud.linked',{n:l.chain})
         // A fresh label restarts the short slide with the next paint.
         // Let the browser batch the HUD update with the scene.
         const label=document.createElement('span')
-        label.textContent=l.label+'  +'+l.gain
+        label.textContent=tx(l.label)+'  +'+l.gain
         mark.replaceChildren(label)
         element.classList.remove('broken')
       }
@@ -118,7 +121,7 @@ export function instruments(){
       const limp=now>l.expires
       if(limp&&!element.classList.contains('broken')){
         element.classList.add('broken')
-        mark.textContent=l.points===record?'Personal best':'Line complete'
+        mark.textContent=l.points===record?t('hud.personalBest'):t('hud.lineComplete')
       }
       element.hidden=now>l.expires+1.72
       const length=Math.round(160*Math.max(0,(l.expires-now)/4.85))
@@ -140,18 +143,23 @@ export function instruments(){
     if(help){
       const action=aperture&&!lift?'E':'Space'
       const button=input.labels?.[action]||action
-      const finger=aperture&&!lift?'Hold tuck':'Tap flap'
+      const finger=aperture&&!lift?t('cue.holdTuck'):t('cue.tapFlap')
       if(keycap&&keycap.textContent!==button)keycap.textContent=button
       if(touch&&touch.textContent!==finger)touch.textContent=finger
       const name=burst?'Window burst':lift?'Lift to sill':aperture?'Window':push?'Push off':kick?'Breach':recover?'Recover':skip?(s.carry?'Flower skip':'Skip'):'Vault'
-      if($('maneuver').textContent!==name)$('maneuver').textContent=name
+      const shownName=tx(name)
+      if($('maneuver').textContent!==shownName)$('maneuver').textContent=shownName
       // Add the second control only once both feet are settled.
       // The initial reach, post turn and the edge of a jump stay clear.
       const foot=s.slide
       const pivot=foot&&(foot.side||foot.deck||foot.roof&&!foot.rim)&&!foot.anchor&&
         !foot.joining&&input.tuck&&push&&now-foot.at>.172&&foot.ahead>.68
       turn.hidden=!pivot
-      if(pivot)turnKey.textContent=input.labels?.Q||'Q'
+      if(pivot){
+        turnKey.textContent=input.labels?.Q||'Q'
+        const rev=' '+t('cue.reverse')
+        if(turnText.nodeValue!==rev)turnText.nodeValue=rev
+      }
       const level=burst?!s.threshold:lift?true:aperture?!!s.windowPass:push?!!(s.wall||s.slide):kick?levelStroke(s):skip?inStride(s):recover||s.boatETA<.59&&s.boatETA>.12
       if(level!==last){last=level;tip.classList.toggle('lit',level)}
       tip.hidden=false

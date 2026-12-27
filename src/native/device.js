@@ -1,11 +1,12 @@
 import {residency} from './residency.js'
+import {t} from '../i18n/index.js'
 export async function graphics(canvas,onError){
-  if(!navigator.gpu)throw Error('WebGPU unavailable. Open in a recent Chrome on this Mac.')
+  if(!navigator.gpu)throw Error(t('loading.webgpuUnavailable'))
   const adapter=await navigator.gpu.requestAdapter({powerPreference:'high-performance'})
-  if(!adapter)throw Error('Cannot access a hardware WebGPU adapter.')
+  if(!adapter)throw Error(t('loading.noAdapter'))
   const optional=['indirect-first-instance','timestamp-query','clip-distances']
   const requested=optional.filter(f=>adapter.features.has(f))
-  if(!requested.includes('indirect-first-instance'))throw Error('This game requires indirect-first-instance.')
+  if(!requested.includes('indirect-first-instance'))throw Error(t('loading.missingFeature'))
   const query=new URLSearchParams(location.search)
   const deferred=query.get('review')==='buffer'&&query.get('lighting')==='late'&&
     adapter.info.architecture==='swiftshader'&&adapter.limits.maxColorAttachmentBytesPerSample>=128

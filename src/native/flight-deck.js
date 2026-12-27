@@ -3,17 +3,19 @@ import {flightSession} from './residency.js'
 import {flightKeys} from './flight-keys.js'
 import {raptor} from './raptor.js'
 import {Camera} from './math.js'
+import {initI18n,applyStaticI18n,onLangChange,t,tx} from '../i18n/index.js'
 import './flight-deck.css'
 
 const atlas = {
-  cdmx: ['Tenochtitlan', '1519', 'Lake Texcoco', 'Follow the morning trade from the canals to the temple district.'],
-  rome: ['Rome', 'AD 163', 'Via Sacra', 'Cross the Forum and skim beneath the awnings on the climb to the Arch of Titus.'],
-  venice: ['Venice', '1600', 'Canal Grande', 'Thread the boats and shaded palaces of the Grand Canal.'],
-  london: ['London', '1895', 'Cannon Street', 'Follow the Thames into the station on a rainy Christmas Eve.']
+  cdmx: () => [t('app.brand'), '1519', t('app.era'), t('cities.cdmx.desc')],
+  rome: () => [t('cities.rome.name'), t('cities.rome.date'), 'Via Sacra', t('cities.rome.desc')],
+  venice: () => [t('cities.venice.name'), '1600', 'Canal Grande', t('cities.venice.desc')],
+  london: () => [t('cities.london.name'), '1895', 'Cannon Street', t('cities.london.desc')]
 }
 const $ = id => document.getElementById(id)
 
 export async function startGame(levels) {
+  initI18n(document)
   if (window.eagleLibrary) {
     const {content} = await import('./city-library.js')
     window.eagleContent = content
@@ -29,11 +31,14 @@ export async function startGame(levels) {
   const splash = multi ? $('loading').cloneNode(true) : null
   const game = flightSession({load,close,failure})
   let hardware, currentUI = ui
-  const title = id => atlas[id][0] + ' · ' + atlas[id][1]
+  const title = id => {
+    const [name, date] = atlas[id]()
+    return t('app.titleCity', { city: name, date })
+  }
   function preview(id) {
     menu.dataset.city = id
     $('setting').style.backgroundImage = packs?.photos?.[id] ? 'url("' + packs.photos[id] + '")' : ''
-    $('arrival').textContent = atlas[id][3]
+    $('arrival').textContent = atlas[id]()[3]
   }
   function show() {
     if (!multi) return
@@ -45,7 +50,7 @@ export async function startGame(levels) {
     document.body.style.cursor = ''
     preview(id)
     menu.querySelector('[data-pick="'+id+'"]')?.focus({preventScroll:true})
-    document.title = 'Eagle · Choose a city'
+    document.title = t('app.titleChooseCity')
   }
   function back() {
     if ($('returnFlight').hidden) return
@@ -54,7 +59,7 @@ export async function startGame(levels) {
     document.title = title(game.current.id)
   }
   async function choose(id) {
-    if (!installed.includes(id)) throw Error('City unavailable')
+    if (!installed.includes(id)) throw Error(t('cities.unavailable'))
     if (!menu.hidden && game.current?.id === id && !game.current.signal.aborted && game.current.result && !game.current.errors.length) {
       back()
       return game.current.result
@@ -83,6 +88,7 @@ export async function startGame(levels) {
     $('loading')?.remove()
     currentUI.replaceWith(currentUI = initial.cloneNode(true))
     currentUI.after(splash.cloneNode(true))
+    applyStaticI18n(document)
     document.documentElement.classList.remove('realistic')
     document.body.className = 'ready'
     document.body.style.cursor = ''
@@ -101,18 +107,18 @@ export async function startGame(levels) {
     panel.querySelector('small').textContent = message.split('\n')[0].slice(0,200)
     $('loadError').textContent = message
     $('loadRetry').hidden = false
-    $('loadRetry').textContent = multi ? 'Choose a city' : 'Retry'
+    $('loadRetry').textContent = multi ? t('cities.choose') : t('loading.retry')
     $('loadRetry').onclick = multi ? show : () => location.reload()
   }
   async function load(state) {
     const {id,signal} = state
-    const [name,date,place] = atlas[id]
+    const [name,date,place] = atlas[id]()
     state.errors = window.flightErrors = []
     if(query.has('probe'))window.flightDiagnostic=''
     const panel = $('loading')
     panel.hidden = false
     document.title = title(id)
-    canvas.setAttribute('aria-label','Flight over '+name)
+    canvas.setAttribute('aria-label',t('app.canvasLabel',{city:name}))
     currentUI.hidden = id !== 'cdmx'
     if (id !== 'cdmx') {
       panel.querySelector('h2').textContent = name
@@ -127,7 +133,7 @@ export async function startGame(levels) {
       if (signal.aborted) return
       const fraction = Math.max(0,Math.min(1,n))
       panel.style.setProperty('--completion',fraction)
-      if (label) $('loadStep').textContent = label
+      if (label) $('loadStep').textContent = tx(label)
       $('loadPercent').textContent = Math.round(fraction*100)+'%'
       $('loadBar').setAttribute('aria-valuenow',Math.round(fraction*100))
     }
@@ -163,7 +169,7 @@ export async function startGame(levels) {
     for (const id of installed) {
       const b = document.createElement('button')
       b.dataset.pick = id
-      for (const label of atlas[id].slice(0,2)) {
+      for (const label of atlas[id]().slice(0,2)) {
         const s = document.createElement('span')
         s.textContent = label
         b.append(s)
@@ -172,6 +178,22 @@ export async function startGame(levels) {
       b.onclick = () => choose(id)
       $('cities').append(b)
     }
+    onLangChange(() => {
+      for (const id of installed) {
+        const btn = $('cities').querySelector('[data-pick="'+id+'"]')
+        if (!btn) continue
+        const [name, date] = atlas[id]()
+        btn.children[0].textContent = name
+        btn.children[1].textContent = date
+      }
+      if (!menu.hidden && menu.dataset.city) {
+        preview(menu.dataset.city)
+        document.title = t('app.titleChooseCity')
+      } else if (game.current?.id) {
+        document.title = title(game.current.id)
+        canvas.setAttribute('aria-label',t('app.canvasLabel',{city:atlas[game.current.id]()[0]}))
+      }
+    })
     window.addEventListener('keydown',e=>{
       if (e.metaKey || e.altKey || e.ctrlKey) return
       if (e.code === 'KeyO') {
@@ -187,6 +209,13 @@ export async function startGame(levels) {
       }
       e.stopImmediatePropagation()
     },true)
+  }
+  if (!multi) {
+    onLangChange(() => {
+      const id = game.current?.id || 'cdmx'
+      document.title = title(id)
+      canvas.setAttribute('aria-label',t('app.canvasLabel',{city:atlas[id]()[0]}))
+    })
   }
   if (query.has('probe') || query.has('record') || query.has('review')) {
     window.flightDeck = {choose,show,installed,get city(){return game.current?.id},get hardware(){return hardware}}

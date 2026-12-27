@@ -2,6 +2,7 @@
 // the player. No offscreen pointers or see-through marks behind a wall.
 import {sprig} from './sprigs.js'
 import {smooth} from './math.js'
+import {t} from '../i18n/index.js'
 const {abs,min,max,round}=Math
 export function projected(m,p,out={}){
   const {x,y,z}=p
@@ -32,7 +33,7 @@ export function markSprig(camera){
     const cue=on&&input.snatch&&!q&&!s.carry&&s.elapsed-(s.lastSnatch?.at??-9)>.78
     status.hidden=!cue
     if(cue){
-      const hint=s.swoopSpent?'Release to try again':'Aim at a flower bundle'
+      const hint=s.swoopSpent?t('cue.releaseTryAgain'):t('cue.aimFlowerBundle')
       if(status.textContent!==hint)status.textContent=hint
     }
     mark.hidden=!place
@@ -46,7 +47,7 @@ export function markSprig(camera){
     mark.style.transform='translate3d('+u+'vw,'+v+'vh,0)'
     mark.style.setProperty('--diameter',size.toFixed(1)+'px')
     mark.style.opacity=String(alpha)
-    const value=locked?(q.boat?'Boat':'Carrier')+'  ·  '+max(1,round(q.range))+' m':input?.labels?'RB  ·  Snatch':touch?'Hold snatch':'J  ·  Snatch'
+    const value=locked?(q.boat?t('cue.boat'):t('cue.carrier'))+'  ·  '+max(1,round(q.range))+' m':input?.labels?'RB  ·  '+t('cue.snatch'):touch?t('cue.holdSnatch'):'J  ·  '+t('cue.snatch')
     if(label.textContent!==value)label.textContent=value
   }
 }

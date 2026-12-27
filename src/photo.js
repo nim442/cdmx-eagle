@@ -1,5 +1,6 @@
 import {V3,Spherical} from './native/math.js'
 import {clamp} from './flight.js'
+import {t} from './i18n/index.js'
 
 export function photoMode(canvas,camera,eagle,state,paint,onToggle,signal){
   const hud=document.getElementById('hud')
@@ -37,7 +38,7 @@ export function photoMode(canvas,camera,eagle,state,paint,onToggle,signal){
   function frame(){
     if(!invalid)return
     invalid=false
-    show.textContent=panorama?'Show eagle':'Hide eagle'
+    show.textContent=panorama?t('photo.showEagle'):t('photo.hideEagle')
     eagle.root.visible=!panorama
     if(panorama){
       camera.position.copy(state.p)
